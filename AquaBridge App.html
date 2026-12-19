@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AquaBridge App</title>
+<meta name="claude:search" content="Working mobile web app prototype of AquaBridge, a water-quality complaint tracker. Switch between resident, coordinator, lab and authority roles to report an issue, validate it, enter lab results graded against BIS limits, assign a partner and resolve it. English and Tamil. Looks like a phone app with status colors.">
+<style>
+:root{--bg:#f3fafb;--card:#fff;--ink:#0b2b35;--muted:#587681;--line:#d3e5e9;--deep:#0b3c49;--aqua:#12a4b8;--red:#c9462f;--ok:#2c9a5f;
+--reported:#2f6fdc;--testing:#d98a00;--assigned:#0e9a8a;--resolved:#2c9a5f;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#071d24;--card:#0d2b34;--ink:#e6f4f6;--muted:#9dbcc4;--line:#1d4450;--deep:#04141a;--aqua:#3cc6d8;--red:#ef7a64;--ok:#5ccf8f}}
+:root[data-theme="dark"]{--bg:#071d24;--card:#0d2b34;--ink:#e6f4f6;--muted:#9dbcc4;--line:#1d4450;--deep:#04141a;--aqua:#3cc6d8;--red:#ef7a64;--ok:#5ccf8f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans Tamil',Arial,sans-serif}
+.app{max-width:480px;margin:0 auto;min-height:100vh;padding-bottom:90px}
+header{position:sticky;top:0;background:var(--deep);color:#eaf8fa;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;z-index:5}
+header h1{font-size:19px;margin:0;flex:1}
+header button,header select{background:transparent;color:#eaf8fa;border:1px solid #3a7d8b;border-radius:8px;padding:6px 10px;font:inherit;font-size:14px}
+header select option{color:#000}
+main{padding:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 4px;text-align:center;font-size:12px;color:var(--muted)}
+.stat b{display:block;font-size:24px}
+.item{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;font:inherit;cursor:pointer}
+.item small{color:var(--muted);display:block}
+.top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.chip{color:#fff;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.fab{position:fixed;right:max(16px,calc(50% - 224px));bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--aqua);color:#fff;border:0;border-radius:99px;padding:14px 22px;font:inherit;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 4px}
+input[type=text],input[type=number],textarea,select.f{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+.btn{display:block;width:100%;background:var(--aqua);color:#fff;border:0;border-radius:10px;padding:13px;font:inherit;font-weight:700;margin-top:14px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.back{background:none;border:0;color:var(--aqua);font:inherit;padding:0 0 12px;cursor:pointer}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
+.row b.ok{color:var(--ok)}.row b.bad{color:var(--red)}
+.verdict{margin-top:10px;font-weight:700}
+.hint{color:var(--muted);font-style:italic;margin-top:14px}
+.log{font-size:14px;color:var(--muted);padding:3px 0}
+.track{height:8px;background:var(--line);border-radius:9px;margin:12px 0;overflow:hidden}
+.track i{display:block;height:100%;transition:width .3s}
+h3{margin:20px 0 6px;font-size:17px}
+.sw{display:flex;align-items:center;gap:10px;margin-top:12px}
+.err{color:var(--red);margin-top:8px;font-size:14px}
+:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>💧 AquaBridge</h1><button id="lang" aria-label="Language">தமிழ்</button><select id="role" aria-label="Role"></select></header>
+<main id="main"></main>
+</div>
+<script>
+var T={en:{tickets:'Complaints',newReport:'New report',village:'Village',source:'Water source (e.g. Well #04)',obs:'What do you see?',submit:'Submit report',reported:'Reported',testing:'Under testing',assigned:'Assigned',resolved:'Resolved',validate:'Validate and send for testing',results:'Lab results',save:'Save results',assign:'Assign partner',resolve:'Mark as resolved',audit:'Audit trail',resident:'Resident',coordinator:'Coordinator',lab:'Lab',authority:'Authority',ecoli:'E. coli detected',partner:'Responsible partner',empty:'No complaints yet. Tap New report.',safe:'Meets BIS standards',unsafe:'Does not meet BIS standards',need:'Switch role (top right) to act on this step.',fill:'Please fill all fields.',back:'← Back',nums:'Enter valid numbers.'},
+ta:{tickets:'புகார்கள்',newReport:'புதிய புகார்',village:'கிராமம்',source:'நீர் ஆதாரம் (எ.கா. கிணறு #04)',obs:'என்ன கவனித்தீர்கள்?',submit:'புகாரை சமர்ப்பி',reported:'புகார் பதிவு',testing:'சோதனையில்',assigned:'ஒதுக்கப்பட்டது',resolved:'தீர்க்கப்பட்டது',validate:'சரிபார்த்து சோதனைக்கு அனுப்பு',results:'ஆய்வக முடிவுகள்',save:'முடிவுகளை சேமி',assign:'பொறுப்பாளரை ஒதுக்கு',resolve:'தீர்க்கப்பட்டதாக குறி',audit:'தணிக்கை பதிவு',resident:'குடிமகன்',coordinator:'ஒருங்கிணைப்பாளர்',lab:'ஆய்வகம்',authority:'அதிகாரி',ecoli:'ஈ. கோலை கண்டறியப்பட்டது',partner:'பொறுப்பு அமைப்பு',empty:'புகார்கள் இல்லை. புதிய புகார் அழுத்தவும்.',safe:'BIS தரத்திற்கு உட்பட்டது',unsafe:'BIS தரத்திற்கு உட்படவில்லை',need:'இந்த படிக்கு மேலே பங்கை மாற்றவும்.',fill:'அனைத்து புலங்களையும் நிரப்பவும்.',back:'← பின்',nums:'சரியான எண்களை உள்ளிடவும்.'}};
+var COL={reported:'var(--reported)',testing:'var(--testing)',assigned:'var(--assigned)',resolved:'var(--resolved)'};
+var PROG={reported:25,testing:50,assigned:75,resolved:100};
+var PARTNERS=['Panchayat Water Board','Jal Jeevan Mission','Local NGO'];
+var ROLES=['resident','coordinator','lab','authority'];
+var lang='en',role='resident',view='home',cur=null,err='',n=1082;
+var tickets=[{id:'AQ-1082',village:'Village A',source:'Well #04 - South Tap',obs:'Turbid and foul odour',status:'reported',partner:null,res:null,log:[now()+'  Reported by resident']}];
+function t(k){return T[lang][k]||k}
+function now(){var d=new Date(),p=function(x){return String(x).padStart(2,'0')};return p(d.getDate())+'/'+p(d.getMonth()+1)+' '+p(d.getHours())+':'+p(d.getMinutes())}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function chip(s){return '<span class="chip" style="background:'+COL[s]+'">'+t(s)+'</span>'}
+function readings(r){return[['pH',r.ph.toFixed(1),r.ph>=6.5&&r.ph<=8.5],['TDS',r.tds.toFixed(0)+' mg/L',r.tds<=500],['Fluoride',r.f.toFixed(1)+' mg/L',r.f<=1],['E. coli',r.ecoli?'Detected':'Absent',!r.ecoli]]}
+function potable(r){return readings(r).every(function(x){return x[2]})}
+function add(tk,m){tk.log.push(now()+'  '+m)}
+function go(v,tk){view=v;cur=tk||null;err='';render();window.scrollTo(0,0)}
+
+function home(){
+  var h='<div class="stats">';
+  ['reported','testing','assigned','resolved'].forEach(function(s){h+='<div class="stat"><b style="color:'+COL[s]+'">'+tickets.filter(function(x){return x.status===s}).length+'</b>'+t(s)+'</div>'});
+  h+='</div><h3 style="margin-top:0">'+t('tickets')+'</h3>';
+  if(!tickets.length)h+='<p class="hint">'+t('empty')+'</p>';
+  tickets.forEach(function(x,i){h+='<button class="item" data-open="'+i+'"><div class="top"><b>'+esc(x.id)+' · '+esc(x.source)+'</b>'+chip(x.status)+'</div><small>'+esc(x.village)+' · '+esc(x.obs)+'</small></button>'});
+  return h+'<button class="fab" id="new">＋ '+t('newReport')+'</button>';
+}
+function report(){
+  return '<button class="back" id="bk">'+t('back')+'</button><h3 style="margin-top:0">'+t('newReport')+'</h3><label>'+t('village')+'</label><input type="text" id="v"><label>'+t('source')+'</label><input type="text" id="s"><label>'+t('obs')+'</label><textarea id="o" rows="3"></textarea>'+(err?'<div class="err">'+err+'</div>':'')+'<button class="btn" id="sub">'+t('submit')+'</button>';
+}
+function ticket(){
+  var x=cur,h='<button class="back" id="bk">'+t('back')+'</button><div class="top"><h3 style="margin:0">'+esc(x.id)+'</h3>'+chip(x.status)+'</div><div class="track"><i style="width:'+PROG[x.status]+'%;background:'+COL[x.status]+'"></i></div><b>'+esc(x.source)+'</b><br><small>'+esc(x.village)+' · '+esc(x.obs)+'</small>';
+  if(x.partner)h+='<p>'+t('partner')+': <b>'+esc(x.partner)+'</b></p>';
+  if(x.res){h+='<h3>'+t('results')+'</h3>';readings(x.res).forEach(function(r){h+='<div class="row"><span>'+r[0]+'</span><b class="'+(r[2]?'ok':'bad')+'">'+r[1]+'</b></div>'});var p=potable(x.res);h+='<div class="verdict" style="color:var(--'+(p?'ok':'red')+')">'+(p?'✔ ':'✖ ')+t(p?'safe':'unsafe')+'</div>'}
+  var a='';
+  if(x.status==='reported')a=role==='coordinator'?'<button class="btn" id="val">'+t('validate')+'</button>':'';
+  else if(x.status==='testing'&&!x.res)a=role==='lab'?'<h3>'+t('results')+'</h3><label>pH</label><input type="number" step="0.1" id="ph"><label>TDS (mg/L)</label><input type="number" id="tds"><label>Fluoride (mg/L)</label><input type="number" step="0.1" id="fl"><div class="sw"><input type="checkbox" id="ec"><label for="ec" style="margin:0;color:var(--ink)">'+t('ecoli')+'</label></div>'+(err?'<div class="err">'+err+'</div>':'')+'<button class="btn" id="sv">'+t('save')+'</button>':'';
+  else if(x.status==='testing')a=role==='authority'?'<h3>'+t('assign')+'</h3>'+PARTNERS.map(function(p,i){return '<button class="btn alt" data-p="'+i+'">'+p+'</button>'}).join(''):'';
+  else if(x.status==='assigned')a=role==='authority'?'<button class="btn" id="rs">'+t('resolve')+'</button>':'';
+  if(x.status!=='resolved'&&!a)a='<p class="hint">'+t('need')+'</p>';
+  h+=a+'<h3>'+t('audit')+'</h3>';
+  x.log.slice().reverse().forEach(function(l){h+='<div class="log">'+esc(l)+'</div>'});
+  return h;
+}
+function bind(){
+  var q=function(s){return document.querySelector(s)},on=function(s,f){var e=q(s);if(e)e.onclick=f};
+  document.querySelectorAll('[data-open]').forEach(function(b){b.onclick=function(){go('ticket',tickets[+b.dataset.open])}});
+  on('#new',function(){go('report')});on('#bk',function(){go('home')});
+  on('#sub',function(){var v=q('#v').value.trim(),s=q('#s').value.trim(),o=q('#o').value.trim();
+    if(!v||!s||!o){err=t('fill');var keep=[v,s,o];render();q('#v').value=keep[0];q('#s').value=keep[1];q('#o').value=keep[2];return}
+    var tk={id:'AQ-'+(++n),village:v,source:s,obs:o,status:'reported',partner:null,res:null,log:[]};add(tk,'Reported by resident');tickets.unshift(tk);go('home')});
+  on('#val',function(){cur.status='testing';add(cur,'Validated by coordinator, sample sent to lab');render()});
+  on('#sv',function(){var a=parseFloat(q('#ph').value),b=parseFloat(q('#tds').value),c=parseFloat(q('#fl').value);
+    if(isNaN(a)||isNaN(b)||isNaN(c)){err=t('nums');var e=q('#ec').checked;render();return}
+    cur.res={ph:a,tds:b,f:c,ecoli:q('#ec').checked};add(cur,'Lab results recorded ('+(potable(cur.res)?'within':'outside')+' BIS limits)');render()});
+  document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){cur.partner=PARTNERS[+b.dataset.p];cur.status='assigned';add(cur,'Assigned to '+cur.partner);render()}});
+  on('#rs',function(){cur.status='resolved';add(cur,'Follow-up verified, marked resolved');render()});
+}
+function render(){
+  document.getElementById('main').innerHTML=view==='home'?home():view==='report'?report():ticket();
+  document.getElementById('lang').textContent=lang==='en'?'தமிழ்':'EN';
+  var r=document.getElementById('role');r.innerHTML=ROLES.map(function(x){return '<option value="'+x+'"'+(x===role?' selected':'')+'>'+t(x)+'</option>'}).join('');
+  document.documentElement.lang=lang;bind();
+}
+document.getElementById('lang').onclick=function(){lang=lang==='en'?'ta':'en';render()};
+document.getElementById('role').onchange=function(e){role=e.target.value;render()};
+render();
+</script>
+</body>
+</html>
